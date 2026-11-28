@@ -1,45 +1,30 @@
 #!/system/bin/sh
-# 开机完成后：确认补丁是否生效；如驱动先于挂载加载，则按安全顺序重载一次。
+# 开机完成后：仅做只读校验并记录结果到 last_boot.log，不再卸载或重载 Wi-Fi 驱动。
+# 实机重启已验证：post-fs-data.sh 的 bind mount 早于 WLAN 子系统启动，驱动首次连网即会读取新 INI。
 
 MODDIR=${0%/*}
 . "$MODDIR/common.sh"
 mkdir -p "$RUNDIR"
 
 until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done
-sleep 20
+sleep 25
 
 if ! grep -q " $INI " /proc/mounts; then
     log "service: INI not mounted, nothing to do"
     exit 0
 fi
 
-if [ -f "$RUNDIR/reload_needed" ]; then
-    log "service: reloading driver"
-    WIFI_ON=$(settings get global wifi_on 2>/dev/null)
-    SCAN=$(settings get global wifi_scan_always_enabled 2>/dev/null)
-    settings put global wifi_scan_always_enabled 0
-    svc wifi disable
-    i=0
-    while [ $i -lt 20 ]; do
-        [ "$(getprop wlan.driver.status)" != "ok" ] && break
-        sleep 1; i=$((i + 1))
-    done
-    sleep 1
-    if rmmod "$MOD" || { sleep 2; rmmod "$MOD"; }; then
-        insmod "$KO" && log "service: driver reloaded" || log "service: insmod FAILED (reboot to recover)"
+if [ -f "$DRVLOG" ]; then
+    TODAY=$(date '+%F')
+    HIT=$(tail -c 5000000 "$DRVLOG" | grep -E "^$TODAY .*ARP offload [0-9]+ NS offload 0 ns_count 0" | tail -n 1)
+    [ -n "$HIT" ] || HIT=$(tail -c 5000000 "$DRVLOG" | grep -E "^$TODAY .*ns offload statically disable" | tail -n 1)
+    [ -n "$HIT" ] || HIT=$(tail -c 5000000 "$DRVLOG" | grep -E "ns offload statically disable|ARP offload [0-9]+ NS offload 0 ns_count 0" | tail -n 1)
+    if [ -n "$HIT" ]; then
+        SUMMARY=$(printf '%s' "$HIT" | grep -oE '^[0-9-]+ [0-9:.]+|ns offload statically disable|ARP offload [0-9]+ NS offload 0 ns_count 0' | tr '\n' ' ')
+        log "service: VERIFIED $SUMMARY"
     else
-        log "service: rmmod failed, driver keeps original config"
+        log "service: INI mounted; effect marker not found yet (Wi-Fi may still be idle); check $DRVLOG later"
     fi
-    if [ "$WIFI_ON" != "0" ]; then
-        svc wifi enable
-    fi
-    [ -n "$SCAN" ] && [ "$SCAN" != "null" ] && settings put global wifi_scan_always_enabled "$SCAN"
-    rm -f "$RUNDIR/reload_needed"
-    sleep 20
-fi
-
-if [ -f "$DRVLOG" ] && tail -c 5000000 "$DRVLOG" | grep -qE "ns offload statically disable|NS offload 0 ns_count 0"; then
-    log "service: VERIFIED $(tail -c 5000000 "$DRVLOG" | grep -oE 'ARP offload [0-9]+ NS offload [0-9]+ ns_count [0-9]+' | tail -n 1)"
 else
-    log "service: effect marker not found yet (Wi-Fi may be disconnected); check $DRVLOG later"
+    log "service: INI mounted; driver log not found at $DRVLOG"
 fi

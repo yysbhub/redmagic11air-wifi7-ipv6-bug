@@ -1,6 +1,6 @@
 id=hmwifi_nsoffload_fix
 name=RedMagic WCN7861 IPv6 NS Offload Fix
-version=v0.1.1
-versionCode=2
+version=v0.1.2
+versionCode=3
 author=yysbhub
-description=Set hostNSOffload=0 for qca_cld3_peach_v2 via bind mount (no partition changes). Fixes IPv6 neighbor discovery being silently dropped by WCN7861 firmware on Android 16 with APFv6. Experimental.
+description=Set hostNSOffload=0 for qca_cld3_peach_v2 via post-fs-data bind mount (no partition changes, no boot Wi-Fi reload). Fixes IPv6 NS silent drop on Android 16 + APFv6.

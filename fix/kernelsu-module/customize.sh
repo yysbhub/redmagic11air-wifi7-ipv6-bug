@@ -6,5 +6,10 @@ if [ ! -f /vendor/etc/wifi/peach_v2/WCNSS_qcom_cfg.ini ] || [ ! -f /vendor_dlkm/
     ui_print "! 如确认适用，请修改模块内 common.sh 中的路径"
     abort "! 安装已取消"
 fi
+set_perm "$MODPATH/common.sh" 0 0 0755
+set_perm "$MODPATH/post-fs-data.sh" 0 0 0755
+set_perm "$MODPATH/service.sh" 0 0 0755
+set_perm "$MODPATH/uninstall.sh" 0 0 0755
+
 ui_print "- 路径检查通过；重启后生效"
 ui_print "- 日志：/data/adb/modules/hmwifi_nsoffload_fix/run/last_boot.log"

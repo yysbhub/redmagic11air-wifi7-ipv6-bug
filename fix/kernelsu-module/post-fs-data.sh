@@ -7,7 +7,6 @@ MODDIR=${0%/*}
 
 mkdir -p "$RUNDIR"
 : > "$RUNLOG"
-rm -f "$RUNDIR/reload_needed"
 log "post-fs-data start"
 
 [ -f "$INI" ] || { log "INI not found: $INI, skip"; exit 0; }
@@ -36,16 +35,10 @@ chmod 0644 "$PATCHED"
 chcon u:object_r:vendor_configs_file:s0 "$PATCHED"
 
 if mount -o bind "$PATCHED" "$INI"; then
-    log "mounted $PATCHED -> $INI"
+    MOD_STATE=absent
+    [ -d "/sys/module/$MOD" ] && MOD_STATE=present
+    log "mounted $PATCHED -> $INI (sys_module=$MOD_STATE)"
 else
     log "mount failed"
     exit 0
-fi
-
-# 如果驱动在挂载之前就已加载（INI 已按原版解析），交给 service.sh 在开机完成后重载一次
-if [ -d "/sys/module/$MOD" ]; then
-    log "driver $MOD already loaded before mount -> reload scheduled"
-    touch "$RUNDIR/reload_needed"
-else
-    log "driver not loaded yet, will read patched INI on load"
 fi

@@ -80,11 +80,11 @@ sequenceDiagram
 | 方案 | 说明 | 状态 |
 | --- | --- | --- |
 | [临时验证脚本](fix/temporary/) | `apply.sh` 生成带 `hostNSOffload=0` 的 INI → bind mount → **卸载并重载 Wi-Fi 驱动**；`revert.sh` 一键还原。重启即失效 | ✅ 已实测 |
-| [KernelSU / Magisk 模块](fix/kernelsu-module/) | 开机时从**当前系统原版 INI** 动态生成补丁版并挂载（不打包旧 INI，避免 OTA 后参数被覆盖）；如驱动已先于挂载加载，开机完成后自动按安全顺序重载一次 | ⚠️ 未经长期/多次重启验证，见模块说明 |
+| [KernelSU / Magisk 模块](fix/kernelsu-module/) | `post-fs-data` 时从**当前系统原版 INI** 动态生成补丁版并挂载（不打包旧 INI，避免 OTA 后被覆盖）；早于 WLAN 子系统初始化读取 INI，无需开机重载驱动 | ✅ 开机首次生效已实测（v0.1.2 移除了多余的开机重载；长期稳定性观察中） |
 
 关键点：
 
-1. **只关 Wi-Fi 不够**：驱动只在 `insmod` 时解析 INI，`svc wifi disable/enable` 会复用内存中的旧配置。必须在 Wi-Fi 关闭、驱动空闲时 `rmmod` + `insmod`。
+1. **热更新配置时仅靠关开 Wi-Fi 不够**：驱动只在初始化/加载时解析 INI，系统已开启后单纯 `svc wifi disable/enable` 会复用内存旧配置，因此临时脚本需要 `rmmod` + `insmod`。而在开机阶段，`post-fs-data` 早于 WLAN 拉起（`wpss_boot`），挂载后首连即可直接读到新 INI。
 2. **`hostNSOffload=0` 必须写在 `END` 行之前**，INI 解析器遇到 `END` 即停止。
 3. 生效判据（`/data/vendor/wifi/wlan_logs/host_driver_logs_current.txt`）：
    ```
