@@ -82,8 +82,8 @@ restore_scan
 
 info "等待 Wi-Fi 重连并检查驱动日志..."
 sleep 15
-if [ -f "$LOG" ] && tail -c 3000000 "$LOG" | grep -q "ns offload statically disable\|NS offload 0 ns_count 0"; then
-    info "生效：$(tail -c 3000000 "$LOG" | grep -o 'ARP offload [0-9] NS offload [0-9] ns_count [0-9]*' | tail -n 1)"
+if [ -f "$LOG" ] && tail -c 3000000 "$LOG" | grep -qE "ns offload statically disable|NS offload 0 ns_count 0"; then
+    info "生效：$(tail -c 3000000 "$LOG" | grep -oE 'ARP offload [0-9]+ NS offload [0-9]+ ns_count [0-9]+' | tail -n 1)"
 else
     info "尚未在驱动日志中看到生效标记；Wi-Fi 连上后可执行："
     info "  grep -E 'statically disable|NS offload 0' $LOG | tail"

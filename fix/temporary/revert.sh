@@ -27,7 +27,7 @@ done
 if grep -q " $INI " /proc/mounts; then
     echo "[!] 仍处于挂载状态，跳过驱动重载；请重启手机" >&2
 else
-    lsmod | grep -q "^$MOD " && rmmod "$MOD"
+    ([ -d "/sys/module/$MOD" ] || lsmod | grep -q "^$MOD ") && rmmod "$MOD"
     insmod "$KO" || echo "[!] insmod 失败，请重启手机" >&2
 fi
 
